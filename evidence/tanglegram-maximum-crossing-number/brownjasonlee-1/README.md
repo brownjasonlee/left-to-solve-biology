@@ -8,16 +8,16 @@ The unrestricted maximum and the asymptotic problem remain open here.
 
 Additional results for complete **14 × 16 grids** are proved below.
 
-* Their largest minimum lies between 12,232 and 12,233 inclusive.
+* Their largest minimum is **exactly 12,232**.
 * When the 14-label top has seven pairs of sibling leaves, their largest minimum is exactly 12,229.
 * The 16-label optimization with fourteen grafts has exact signed value 246.
 
 ## Reproduction and error analysis
 
-Run `python3 -I run.py` with Python 3.12 and assertions enabled.
+Run `python3 -I run.py` with Python 3.12, NumPy 2.2.6 and assertions enabled.
 The program prints both full trees in Newick form, their matching (equal
 labels), two attaining orders, the supporting checks, and finally
-`{"interval": ["12232", "12232"]}`. It uses only the standard library.
+`{"interval": ["12232", "12232"]}`. It uses NumPy and the standard library.
 All counts and comparisons are exact integers or rational numbers. There
 is no sampling, numerical tolerance or reliance on a search heuristic.
 The primary result follows from `grid()` alone. The later computations
@@ -26,7 +26,7 @@ support the additional bounds, whose arguments are included for review.
 ### Encoding the two trees
 
 Label each cell (i,j) by 16i+j with 0 ≤ i < 14 and 0 ≤ j < 16.
-The two constants at the start of `run.py` specify all trees in postfix
+The ROWS and COLS constants at the start of `run.py` specify all trees in postfix
 form. A hex digit pushes a leaf, and a dot joins the last two trees in
 order. The first entry of each constant is its top and the second is a
 list of grafts.
@@ -78,9 +78,9 @@ the largest minimum over these grids is
 
     (24,976 − B(14,16) − B(16,14)) / 2.
 
-The next sections give 264 ≤ B(14,16) ≤ 266, with 272 exact in the restricted
+The next sections give B(14,16) = 266, with 272 exact in the restricted
 seven-sibling-pair case, and B(16,14) = 246. Substitution gives the
-claimed range.
+claimed optimum.
 
 ## Sources and construction
 
@@ -94,7 +94,7 @@ results used.
 
 We started with the 14-label top in which every leaf belongs to a
 sibling pair. The sharp bound for that case led us to change the top.
-The cheaper shape suggested by uniform averaging has two equal halves,
+The shape favored by uniform averaging has two equal halves,
 each with a 3-leaf branch and a 4-leaf branch. In each half we choose
 one of the first three labels and one label from each of the two sibling
 pairs on the 4-leaf branch. Over both halves this gives a 6 versus 8
@@ -333,60 +333,279 @@ These roots reach 36. The 32 child grafts were chosen to balance scores
 over orders of Q, with maximum 236. Direct enumeration in `axis`
 checks the combined value of 272.
 
-## All fourteen-label tops satisfy B(14,16) ≥ 264
+## The exact fourteen-label optimum
 
-The finite checks here use `force`, `marked` and `exclude` in `run.py`.
+The example reaches a maximum signed score of 266 for its 16 grafts on
+14 labels. Each graft score is odd since its 91 pairs contribute once
+each before absolute values are taken. To improve on 266 the maximum
+would have to be **at most 264**. We show this is impossible, allowing
+arbitrary label permutations and binary grafts, including repetitions.
 
-For a common top order, each split of a graft partitions its labels into two colors. Its score is the absolute difference of the number of red-before-blue and blue-before-red pairs. The graft score is the sum over splits. Every graft score is odd since the 91 unordered pairs each belong to one split. Thus a total on sixteen grafts is even. Suppose its maximum were at most 262.
+All recursion is finite. A score at a fixed order means the sum of the
+graft split scores, after optimizing each graft independently. A profile
+is the vector of means of this score conditioned on selected top signs.
+A cap for every order is also a cap for every conditional mean.
 
-### Forcing the top
+### Uniform reduction to two shapes
 
-Use the determinant and gcd estimate of [#130](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/130) and the induced-shape recursion of [#1205](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/1205), as in [#1215](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/1215). Assign independent uniform signs to the top's internal vertices, with + for keeping the two child blocks in their reference order. At a top node with child color counts (a,b) and (c,d), the signed imbalance for the graft split has coefficient ad−bc. This counts the pairs separated there. Unary nodes disappear on restricting to a subset. The signs at the retained nodes stay independent.
+The uniform mean of at least one graft is at most 264/16 = 33/2. If a graft split colors its two parts red and blue, a top vertex with child color counts (a,b) and (c,d) contributes its orientation sign times ad−bc to the signed imbalance. Each pair is separated at exactly one vertex. The optimized score is the sum of absolute imbalances. Restriction suppresses unary nodes and preserves the independent signs on the remaining branches.
 
-Let w(s) be the mean absolute sum of s independent uniform signs. For a split of sizes a and b, the sum of coefficient magnitudes is at least a+b−gcd(a,b). At each top node the determinant magnitude is at least g₁+g₂−g, for the gcds of the two child count vectors and the parent vector. Parallel vectors give equality. Otherwise the determinant magnitude is a nonzero multiple of g₁g₂ and g ≥ 1. Summing telescopes on the restricted top. Splitting a magnitude k into k independent unit signs cannot increase the mean absolute value, by convexity on [−k,k] and their zero mean. Dropping independent signs cannot raise it either. Thus w(a+b−gcd(a,b)) is a lower bound for the split.
+For a split with sizes i,j, the sum of determinant magnitudes is at least i+j−gcd(i,j), as in #130. At a vertex the magnitude is at least the two child gcds minus the parent gcd. This holds with equality for parallel vectors and otherwise follows from divisibility by the product of the two child gcds. Sum on the reduced tree. By convexity, splitting a weight into independent unit signs and then dropping terms can only decrease the mean absolute sum. Write w(r) for that mean with r unit signs.
 
-For n ≤ 8 compute the exact least mean F(n) over all top shapes and grafts. Generate every unordered shape by joining two smaller shapes. On a fixed top try every nontrivial root coloring and add the mean absolute determinant sum to the independent minima for the two induced tops. Each coloring arises by joining two colorings of the top children, retaining all-one-color restrictions when needed. A leaf costs zero. For n > 8 use only the lower bound
+Use the exact minimum uniform mean F(n) for n ≤ 8, computed by all nonplane top shapes and all binary graft splits, recursively on the two induced tops. For larger sizes use the lower bound given by minimizing F(i) + F(j) + w(n−gcd(i,j)) over i+j=n. On fourteen labels these seven split bounds times 8192, in increasing order of the smaller part, are
 
-    F(n) = min over a+b=n of F(a) + F(b) + w(n−gcd(a,b)).
+    144504 134304 138392 134304 137688 128672 136704.
 
-Here and throughout the minimum of two child contributions refers to choosing each child graft separately. Their scores need not be independent since expectations add.
+Only 2+12, 4+10 and 6+8 survive the threshold 135168. Child means sum to at least 13 for each, leaving at most 7/2 for the root imbalance. Enumerate pairs of induced shapes whose exact child minima plus the split lower bound meet the threshold. Interleave each pair to recover all possible common tops. At a top fork each color either stays wholly on one side or splits into its two root children, in either order. Both sides must be nonempty. These are all possibilities after unary contraction. A single coefficient magnitude and any partial mean absolute field are lower bounds on the final mean, by averaging the remaining independent signs. Thus removing either above 7/2 is safe.
 
-Some graft must have uniform mean at most 262/16 = 131/8. The above bounds leave only a 6 | 8 root. The minimum possible child sum is 13. Checking all 6- and 8-label shapes with the w(12) root bound leaves only two pairs. With x a leaf and C = (x,x), the eight-label top is ((C,C),(C,C)). The six-label top is either (C,(C,C)) or ((x,C),(x,C)).
+| Split | Induced pairs | Distinct (top, cost) after 7/2 cut | Surviving (top, scaled cost) |
+|---|---:|---:|---|
+| 2+12 | 1 | 0 | none |
+| 4+10 | 1 | 10 | T4010, 134304 |
+| 6+8 | 5 | 8 | T4012, 132480 and 134144 |
 
-Construct every possible parent top for each pair by interleaving these two color restrictions. At a fork each color either goes wholly to one side or divides along its own root split in either order. Both sides must be nonempty overall. A monochrome subtree is the remaining restricted shape. Recursively concatenate the two lists of magnitudes and insert the absolute determinant of the fork. Reject any list with mean absolute sum above 131/8 − 13 = 27/8. This is safe already in a subtree, since adding independent signs cannot decrease the mean. The surviving top is uniquely
+Each survivor consists of two identical halves. Write x for a leaf. The T4010 half is `((x(xx))(x(x(xx))))`. The T4012 half is `((x(xx))((xx)(xx)))`.
 
-    T = (H,H),     H = ((x,C),(C,C)).
+### A 40-unit distribution removes T4010
 
-The least per-graft mean is 1035/64. Thus uniform averaging alone only forces 260 after parity.
+Use the displayed reference orientation. In the first T4010 half mark the three successive nodes above the rightmost cherry, of sizes 3, 4 and 7, by bits 0, 1 and 2 in that order. Repeat with bits 3, 4 and 5 in the second half. A set bit exchanges the two children. Choose a mask proportionally to the following weights. The other seven signs are independent and uniform.
 
-### Four conditional signs
+    mask       0  3  4  5  6  9 12 13 14 15 18 19 24 26 27
+    weight     5  3  2  2  2  1  2  5  5  2  1  1  3  1  5
 
-In each H, mark the root of (x,C) and the root of H itself. In left-to-right half order these are marks 0,1,2,3. Fix mark 3 positive by simultaneous reversal of all signs. For each mask from 0 to 7, mark j < 3 is negative exactly when bit j is set. All nine unmarked signs are uniform and independent. For a graft let u be the vector of its eight conditional mean scores, each scaled by P = 8192. The assumed cap implies that each coordinate of the sum of the sixteen vectors is at most 262P.
+For each graft split take the weighted average of the absolute imbalance using the marked determinants with their signs and the unmarked determinants as independent symmetric weights. Add the two child minima and minimize over splits. This is exact by linearity even when children share top signs. Keep the mark and ordered children whenever both branches survive restriction. An unmarked fork can be stored unordered because its orientation is fair. Swapping colors negates the field, leaving its absolute value unchanged.
 
-Use the following nonnegative integer weights, selected by optimizing a distribution on these orientations. Their validity is checked directly.
+The minimum for a single graft is 5451776/327680 = 1331/80. Thus the sixteen-graft maximum is at least its mean 1331/5 > 266. Each graft has odd score by parity of its 91 pairs, so the total is even and at least 268. This excludes T4010.
 
-    W = (122, 91, 91, 187, 91, 65, 0, 91),   sum(W) = 738.
+### Weighted minimization on the remaining shape
 
-On restriction, any marked fork that still branches retains its mark and its ordered children. A disappearing fork has coefficient zero. At unmarked forks sorting the children is harmless because the sign is symmetric and independent. A coloring record stores the two induced marked trees, the sorted magnitudes of the unmarked coefficients and the four signed marked coefficients. At a split add the signed marked contribution as a fixed shift to the symmetric field of the unmarked signs. This yields the vector v of eight scaled split costs. The entire calculation is exact since at most 13 fair signs occur.
+Use labels 0 through 6 in order on the first half and add 7 for the
+second. On the first half denote the orientations at the three-leaf
+branch and at the seven-leaf root by x and z. Denote their counterparts
+by y and z′. Write s,t for the two signs at the cherries inside the
+three-leaf branches. Set z′ positive by reversing every sign together,
+which preserves all scores.
 
-On each marked tree the least weighted price m is the minimum over root records of W·v + m₁ + m₂ for the child minima. This gives
+First use the eight choices of x,z,y, with the least significant bit for
+x, a set bit meaning minus. On these eight conditional means give weights
 
-    m(T) = 98,578,432,    m(T)/(738P) = 587/36.
+    W = (122,91,91,187,91,65,0,91).
 
-Consequently the sixteen grafts together have excess budget
+They sum to 738. The weights were chosen by search and are checked here
+directly. All remaining signs are uniform and independent. Our six-sign
+profiles retain s,t as well, in bits 3 and 4. All means are scaled by
+P = 8192, so every denominator, a power of two from averaging at most
+13 signs, divides P. Average the four s,t blocks to get a four-sign
+profile, or repeat W four times for the equivalent fourfold price.
 
-    H₀ = 262·738P − 16m(T) = 6,717,440.
+For each root split and induced top the recurrence in `cost_options`
+stores the two child restrictions and the scaled vector for that
+split. This vector is obtained by averaging absolute determinant sums
+over all unmarked signs at each setting of the marks. Splits with the
+same data are interchangeable for this calculation. The price of a
+profile is the scalar product of its four-sign mean vector with W.
+The minimum is the least split price plus the two child minima,
+minimized over splits. `profiles` enumerates all sums of split and child
+vectors within a chosen excess over this minimum. Subtract the split's
+excess first, give the first child the remainder and the second child
+what remains after paying for the first. Each excess is nonnegative.
+Every allowable graft therefore occurs in the recursion. The budget
+at the top is the entire excess available for all sixteen grafts.
 
-Generate all profiles of price at most m(T)+H₀. At a split remove its excess W·v + m₁ + m₂ − m from the available slack, discard a negative remainder, then enumerate the first child profiles within the remainder. Give the second child the slack left after paying the actual excess of the first. Add the three vectors and deduplicate. Induction shows that this omits no admissible profile.
+### Screening the normalized four-sign profiles
 
-There are 20 profiles of minimum price and 152 of positive excess within the budget. Three times the smallest positive excess exceeds H₀, so at most two of the sixteen can have positive excess. The finite sum test gives the following counts. Repetitions are allowed.
+Let P=8192, C=264P and W=(122,91,91,187,91,65,0,91). For coordinate i from 0 through 7 write eᵢ=+1 when i has bit 1 clear, −1 otherwise. Then W·e=0. Normalize a four-sign vector u by removing 2P floor(u₀/(2P)) e. A six-sign refinement has four blocks of eight entries indexed by the two extra bits. Apply the same subtraction in each block, using the floor computed on the four-sign mean.
 
-| Minimum-price profiles used | Distinct sums of those profiles | Distinct sums of the remaining profiles within budget | Sums meeting every cap |
-| ---: | ---: | ---: | ---: |
-| 14 | 131,580 | 498 | 0 |
-| 15 | 178,296 | 152 | 0 |
-| 16 | 237,405 | 1 | 0 |
+Let q denote the total removed integer coefficient, so the original total of the sixteen grafts is the sum of their normalized vectors plus 2Pq e. At this stage q can range over **all** integers satisfying the cap. Ignoring which original profiles can realize a given q only enlarges the candidate set.
 
-The code adds one minimum-price vector at a time, keeping distinct sums. For the remaining zero, one or two profiles it computes every distinct sum of acceptable excess. A componentwise lower envelope is used only to discard sums that already exceed a cap, followed by direct comparison against every remaining vector. All eight coordinates are tested, including the zero-weight one.
+Order the 1,153 normalized vectors by weighted price and then lexicographically. The five cheapest, indexed 0 through 4, have price m=98,578,432. Every other vector has excess at least 2,378,752. The available excess is 738C−16m=18,808,832. Thus there can be at most seven exceptional vectors. The routine `screen264` visits each nondecreasing exceptional index tuple within the budget, including repetitions, and all base multiplicities summing to the remaining count.
 
-For speed, each score in the finite sum test is a multiple of 1/16 and below 32, both checked. In sixteenths each sum of sixteen coordinates fits below 8192. Each packed coordinate has 14 bits including the guard bit 8192. Subtracting a sum from the word with 8192 + 262·16 in every coordinate causes no borrow across coordinates. All guard bits stay set exactly when all eight caps hold. No pair of sums survives. This contradicts 262 and proves B(14,16) ≥ 264.
+For a normalized total X, the exact interval for q has endpoints
+
+    low = −floor((C − max_{eᵢ=−1} Xᵢ)/(2P))
+    high = floor((C − max_{eᵢ=+1} Xᵢ)/(2P)).
+
+For speed, before computing these endpoints use Xᵢ+Xⱼ≤2C whenever eᵢ≠eⱼ. These inequalities follow by adding the corresponding two caps. Each pair's sorted base sums give a prefix of permitted base multiplicities for a given exceptional sum. Intersect their bit sets, then check the integer interval exactly. A failed tuple does not discard any extension of it.
+
+This gives 19,016 surviving records and 19,247 phases. Only 241 of the normalized four-sign profiles occur. Their six-sign refinements comprise 980 distinct vectors.
+
+### Walsh refinement
+
+Write a normalized six-sign profile as four 8-vectors vₕ, h=0,1,2,3, and form the unscaled transform
+
+    Rⱼ = Σₕ (−1)^popcount(h & j) vₕ.
+
+The routine `_cards264` verifies R₀ is four times the corresponding four-sign vector. It also checks the following exact orbit facts against the supplied refinements, using the lexicographically first refinement of each base as the reference. The ordered triple here comprises R₁,R₂,R₃.
+
+* Types 0 and 2 have identical triples of reference vectors. Their refinements multiply these vectors by (α,β,αβ) for independent signs α,β.
+* Type 1 has only the third vector nonzero and either sign can occur.
+* Types 3 and 4 have third vector zero and independent signs on the first two.
+
+Let n₀,…,n₄ be the base multiplicities and M=n₀+n₂. For exceptional indices enumerate every tuple of refinements, keeping them sorted within equal-index runs. The contributions of the base types to the three Walsh rows are described by eight signed sums in the order
+
+    (a, i, j, b, k, l, d, f).
+
+Row one uses coefficients (a,i,j) on reference types (0,3,4). Row two uses (b,k,l) on the same types. Row three uses (d,f) on types (0,1). Each coefficient ranges from minus its multiplicity to plus that multiplicity in steps of two, with multiplicity M for a,b,d. The joint counts for α,β in the combined group are (M+αa+βb+αβd)/4. Nonnegative integral counts are equivalent to
+
+    M+a+b+d ≡ 0 mod 4,   M+a ≥ |b+d|,   M−a ≥ |b−d|.
+
+The other numerators agree modulo four by the parity restrictions. Any such combined counts split into groups of sizes n₀,n₂. This tests the projected constraints only. Subsequent checks must still consider how the groups split and which other signs and phases can occur together.
+
+For each coordinate define δ=4(C−X−2Pq e). Add the exceptional contributions to the base rows to obtain A,B,D. The cap on each of the four blocks requires all four values αA+βB+αβD to be at most δ. Averaging the two inequalities with one character fixed gives the necessary tests |A|,|B|,|D|≤δ. Filter each row independently by these tests. For a triple of survivors in the same case, the exact four caps are equivalent to
+
+    max(D+|A+B|, −D+|A−B|) ≤ δ
+
+coordinatewise. The routine `walsh264` applies this last test and the joint count conditions. Array calculations use signed 64-bit integers. Every individual profile coordinate has magnitude less than 2²¹, verified before transforming, so even a sum of sixteen unscaled Walsh coefficients has magnitude below 2²⁷. Enumeration counts are also in range. The three rows offer at most 17³, 17³ and 17² options respectively per case. Even their product is below 2³³.
+
+| Exceptions | Multisets tested | Feasible multisets | Phases | Refinement cases | All three row tests feasible | Final templates |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 1 | 1 | 112 | 112 | 65 | 1,972 |
+| 1 | 1,148 | 230 | 1,787 | 6,912 | 2,760 | 12,462 |
+| 2 | 19,608 | 2,176 | 6,472 | 93,094 | 21,392 | 27,526 |
+| 3 | 85,871 | 4,346 | 7,683 | 386,210 | 37,698 | 17,932 |
+| 4 | 136,061 | 2,457 | 2,977 | 484,854 | 8,762 | 2,788 |
+| 5 | 93,497 | 216 | 216 | 123,124 | 1,040 | 16 |
+| 6 | 28,622 | 0 | 0 | 0 | 0 | 0 |
+| 7 | 471 | 0 | 0 | 0 | 0 | 0 |
+| Total | 365,279 | 9,426 | 19,247 | 1,094,306 | 71,717 | 62,696 |
+
+A refinement case may produce more than one template because it fixes only the base multiplicities, phase and exceptional profiles. The last column also fixes all eight signed sums.
+
+### Four further signs and a check of the base formulas
+
+Write j for the four-bit mask of signs at the two cherries of each
+four-leaf branch, in reference order. For each of the 980 surviving
+six-sign vectors, we need all possible 512-entry extensions retaining
+these four additional signs. The three still free signs, at the two
+four-leaf roots and the top root, are averaged. The code computes
+these extensions directly from **labeled subsets**, avoiding any need to
+recover information from coincident profiles.
+
+In `generate_cd` each subset of the fourteen labels is a bit mask. For
+each unordered bipartition compute its directed determinants using the
+thirteen fixed cuts of the labeled top. As above, minimize the weighted
+price over splits. Iterate over every split within the available excess,
+adding its profile and two child profiles when the three excesses fit.
+The largest budget that can reach each child is obtained by subtracting
+the split excess and taking a maximum over its parents. Giving both
+children that budget for enumeration is safe because their combined cost
+is checked again. At the full set retain the extensions whose normalized
+six-sign projection is wanted. This yields 55,264 distinct vectors.
+
+Each entry, before normalization, is a sum over eight settings of the
+three free signs. In the packed addition, each 16-bit slot holds at
+most 8·91, or 16·8·91 = 11,648 when summing over j. There is no carry.
+The normalizing subtraction in units of one eighth has size at most
+8·90. A bias of 1,024 keeps all slots positive and below 65,536.
+After unpacking, `project` recomputes each six-sign mean, and
+`verify_orbits` checks closure under permutations used below.
+
+For a base refinement let α,β,γ be the signs multiplying its three
+reference Walsh vectors. Let r index x,z,y,s,t and m be a four-bit mask.
+In **unscaled** units the normalized extension has form
+
+    13 + h z + (V+z)/2 + |U + 4 − 2 popcount(m xor j)|.
+
+Put L = 2x−2z, R = 2y−2, A = −x−2z+αs, B = −y−2+βt.
+`basis_check` checks set equality with the actual extensions for
+all 18 base refinements and 16 masks apiece, including both possible
+signs for the nonzero vector of type 1.
+
+| Class | h | V | U | Sign restrictions |
+|---|---:|---|---|---|
+| 0,2 | −19 | (class−1)xy | A+B | γ=αβ |
+| 1 | −15 | −γst | L+R | γ free |
+| 3 | −15 | −βxt | A+R | α,β free |
+| 4 | −15 | −αsy | L+B | α,β free |
+
+Only the sum of the constants and the multiset of U functions matter.
+The signed counts of the preceding section give the four multiplicities
+for A+B. Type 1 contributes L+R. For A+R or L+B only one sign is needed,
+so its two counts are half the sum and difference of the multiplicity
+and the corresponding signed count. The sum of V is
+
+    (n₂−n₀)xy − f st − j₀ sy − k xt,
+
+where j₀ is the coefficient called j in the eight signed sums. The
+program's `properties` restores 2qz and subtracts all base constants
+from 264. The result is a capacity for the remaining absolute values
+and the full exceptional profiles.
+
+### Parity and symmetry
+
+Each U is even. The absolute value of an even integer agrees with that
+integer modulo four. Thus each base absolute value above is congruent
+to U + 2 parity(m) + 2 parity(j). With k exceptional grafts the number
+of base terms is 16−k, giving coefficient 2k modulo four on parity(j).
+All mask parities enter through **one common bit**, tried both ways.
+
+For a fixed r,j subtract the exceptional contributions from capacity.
+Round the remainder down to the required residue class of the sum of
+base absolute values. The amount discarded is in [0,4). Averaged over j,
+it cannot exceed the slack δ between 264 and the known total six-sign
+mean for this r. Indeed the base absolute values have a fixed mean over
+j, independent of their masks. Thus this is a necessary test.
+
+Only residues modulo four are needed for this test. A simultaneous
+shift by two on all entries of one exceptional profile can be absorbed
+into the common bit. Keeping one representative of that shift is safe
+for this stage. The code checks that all entries are multiples of a
+quarter. In quarter units it uses one byte per residue, with a guard
+of 128 when subtracting at most five residues of size at most 15.
+No byte borrows or overflows. Masking with 15 computes the residue.
+Reduction of the packed word modulo 255 sums its bytes exactly since
+16·15 = 240 < 255. The exact test is sum of residues ≤ 64δ in these
+quarter units, with δ expressed in score units.
+
+Simultaneous bit flips on j and swaps of the two cherries within
+either four-leaf branch preserve feasibility. They relabel the masks
+of the base terms. Closure of the exact exceptional profiles under the
+four flips and two swaps is also checked directly. We may thus fix
+the first exceptional signature up to this action, allowing the
+common bit to change when taking residue representatives. Other
+exceptional signatures are unrestricted in their groups.
+
+As an inexpensive first test let the exceptional signatures vary with
+r, keeping the common bit the same. Only 79 templates pass. Requiring
+one tuple of signatures across all r leaves 28 templates. Across these
+there are 129 choices of signature tuples after the symmetry reduction.
+For each, the program restores every actual extension with the indicated
+residues up to the common shift, and tests both possible bits again.
+
+### Last four orientation choices
+
+For each expansion, subtract the actual exceptional contributions and
+round down as above. This gives an upper bound on the base absolute
+sum at each r,j. Keep the low d bits of the unknown masks fixed. For
+each r and fixed low d bits of j, sum the upper bound over all values
+of the remaining bits of j. The corresponding sum of a single base
+absolute value is determined already. It is H(4−d,u), where u is its
+offset plus the signed prefix, and
+
+    H(0,u) = |u|,     H(a+1,u) = H(a,u−1) + H(a,u+1).
+
+This holds because XOR with any fixed mask suffix permutes the suffixes.
+The sums add even when terms use the same signs. The code evaluates H
+with binomial coefficients. Each argument has magnitude at most 12.
+It uses signed 32-bit or wider arrays for these small sums (at most
+16·16·12) and signed 64-bit capacity arithmetic.
+
+Enumerate one mask bit across all base terms at a time. For identical
+offset functions order their masks lexicographically from the low bit
+up. At each step this orders only adjacent terms still tied on all
+previous bits, a permutation symmetry. Discard a prefix if any required
+sum exceeds its upper bound. Allowing a parity bit inconsistent with
+the eventual masks can only enlarge the search.
+
+| Bits fixed per mask | Surviving prefixes |
+| ---: | ---: |
+| 0 | 129 |
+| 1 | 76 |
+| 2 | 16 |
+| 3 | 0 |
+
+Thus every extension fails before the last bit. A complete survivor
+would raise an error. The program also checks these stage counts.
+The cap of 264 is impossible. By parity, B(14,16) ≥ 266, with equality
+by the displayed witness. Combining both axes gives the exact
+complete-grid maximum **(24,976 − 266 − 246)/2 = 12,232**.
